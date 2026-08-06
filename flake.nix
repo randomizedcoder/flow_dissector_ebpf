@@ -74,14 +74,15 @@
           meta.description = "12 loadable flow-dissector eBPF objects";
         };
 
-        # ── Synthetic per-shape corpus (pcaps) + committed gold CSVs ──
+        # ── Corpus: the full corpus/ tree with generated pcaps added ──
+        # Committed inputs (gold CSVs, samples/broad-coverage.pcap, gen/*.py)
+        # plus the per-shape pcaps GEN.py regenerates. Output mirrors ./corpus
+        # so both bench_menu.sh (<shape>.pcap + gold/) and run-pcaps
+        # (samples/broad-coverage.pcap + gen/oracle.py) find what they need.
         corpus = pkgs.runCommand "flow-dissector-corpus"
           { nativeBuildInputs = [ pyScapy ]; } ''
-          cp -r ${./corpus} corpus && chmod -R u+w corpus
-          ( cd corpus && python3 gen/GEN.py )
-          mkdir -p $out
-          cp corpus/*.pcap $out/
-          cp -r corpus/gold $out/gold
+          cp -r ${./corpus} $out && chmod -R u+w $out
+          ( cd $out && python3 gen/GEN.py )
         '';
 
         # ── Native benchmark + parity harness ────────────────────────
@@ -143,6 +144,25 @@
           '';
         };
 
+        # ── run-pcaps: feed real generated traffic through the objects ──
+        # Reports per (pcap, object): hits, correct-vs-scapy-oracle, and
+        # fallbacks. Needs root (BPF_PROG_TEST_RUN): sudo nix run .#run-pcaps
+        run-pcaps = pkgs.writeShellApplication {
+          name = "flow-dissector-run-pcaps";
+          runtimeInputs = [
+            pkgs.coreutils pkgs.gnugrep pkgs.gawk pkgs.bash pyScapy bench
+          ];
+          text = ''
+            export OBJDIR="${objects}"
+            export PARITY_TEST="${bench}/bin/parity_test"
+            export CORPUS="${corpus}"
+            export ORACLE_PY="${corpus}/gen/oracle.py"
+            export PYTHON="${pyScapy}/bin/python3"
+            export BROAD="${corpus}/samples/broad-coverage.pcap"
+            exec bash ${./examples/run-pcaps/run.sh} "$@"
+          '';
+        };
+
         # ── One-command apply ────────────────────────────────────────
         # Bake the built object's store path + the loader into a single
         # runnable, so a fresh clone needs exactly one command (no build
@@ -201,7 +221,7 @@
       {
         packages = {
           default = objects;
-          inherit objects bench loader corpus gold-gate apply;
+          inherit objects bench loader corpus gold-gate run-pcaps apply;
         } // applyPkgs // crossOutputs;
 
         apps = {
@@ -209,6 +229,11 @@
             type = "app";
             program = "${gold-gate}/bin/flow-dissector-gold-gate";
             meta.description = "Build corpus+objects+bench and run the ns/pkt + Gold gate (needs root)";
+          };
+          run-pcaps = {
+            type = "app";
+            program = "${run-pcaps}/bin/flow-dissector-run-pcaps";
+            meta.description = "Feed real generated pcaps through the objects; hits/correctness/fallback (needs root)";
           };
           loader = {
             type = "app";

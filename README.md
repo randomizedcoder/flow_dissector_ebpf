@@ -107,11 +107,23 @@ Full worked example: [`docs/quickstart.md`](docs/quickstart.md).
 bpf/       the 12 fast_flow_<encap>.bpf.c sources + shared inner header + Makefile
 loader/    Rust userspace loader (attaches an object to the flow_dissector hook)
 bench/     benchmark_bpf + parity_test harness (ns/pkt + the Gold correctness gate)
-corpus/    synthetic per-shape corpus generator + committed ground-truth CSVs
-examples/  vxlan-descent — the inner-flow / reordering demonstration
+corpus/    scapy generators (gen/) + committed gold CSVs + samples/broad-coverage.pcap
+examples/  vxlan-descent — reordering demo; run-pcaps — feed real traffic through the objects
 perf/      raw measurement results
-docs/      the three documents above
+docs/      the four documents above
 flake.nix  hermetic + cross-ISA builds (objects, bench, loader, dev shell)
+```
+
+## Try it on real traffic
+
+[`examples/run-pcaps`](examples/run-pcaps) feeds a 520-shape generated capture
+through the objects and reports, per (pcap, object), how much each fast-pathed,
+whether those extractions are correct (checked against an independent scapy
+oracle), and how much fell back to the kernel dissector:
+
+```sh
+sudo nix run .#run-pcaps                       # the curated matrix
+sudo nix run .#run-pcaps -- /path/to.pcap vxlan  # any pcap through any object
 ```
 
 ## Origin
