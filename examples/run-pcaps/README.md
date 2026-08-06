@@ -52,29 +52,32 @@ sudo ./run.sh /path/to/capture.pcap vxlan
 
 ## Reading the output
 
+Actual run (x86, net-next; deterministic — the corpus and objects are fixed):
+
 ```
 pcap                   object     pkts   hits  correct  mismatch  fallback  verdict
-broad-coverage.pcap    eth_ip     5200    620      620         0      4580  ok
-broad-coverage.pcap    vlan       5200   1240     1240         0      3960  ok
-broad-coverage.pcap    qinq       5200   1860     1860         0      3340  ok
-broad-coverage.pcap    gre        5200    ...      ...         0       ...  ok
-broad-coverage.pcap    pppoe      5200    ...      ...         0       ...  ok
+broad-coverage.pcap    eth_ip     5200    210      210         0      4990  ok
+broad-coverage.pcap    vlan       5200    520      520         0      4680  ok
+broad-coverage.pcap    qinq       5200    570      570         0      4630  ok
+broad-coverage.pcap    gre        5200    290      290         0      4910  ok
+broad-coverage.pcap    pppoe      5200    260      260         0      4940  ok
+ipip.pcap              ipip          8      8        8         0         0  ok
 vxlan.pcap             vxlan         8      8        8         0         0  ok
-...
+geneve.pcap            geneve        8      8        8         0         0  ok
+gtpu.pcap              gtpu          8      8        8         0         0  ok
 ```
 
 - **hits** — packets the object fast-pathed (returned `BPF_OK`).
-- **correct** — of those, how many matched the oracle's inner 5-tuple.
-- **mismatch** — fast-pathed but disagreed with the oracle (should be 0; non-zero
-  fails the run).
+- **correct** — of those, how many matched the (object-aware) oracle. `correct ==
+  hits` on every row is the pass condition.
+- **mismatch** — fast-pathed but disagreed with the oracle (non-zero fails the run).
 - **fallback** — `pkts − hits`: packets the object returned
   `BPF_FLOW_DISSECTOR_CONTINUE` for, which the kernel then hands to its own
   software dissector. Expected and healthy — these are shapes the object doesn't
-  claim.
+  claim (most of a 520-shape capture, for any single object).
 
-The hit counts climb as the object handles more L2 (eth_ip ⊂ vlan ⊂ qinq), a
-direct illustration of "load only the encapsulation you run." The numbers above
-are illustrative; run it for the exact values on your kernel.
-
-(The example numbers are shown for orientation; `correct == hits` and
-`mismatch == 0` on every row is the pass condition.)
+The hit counts climb as the object handles more L2 (eth_ip 210 ⊂ vlan 520 ⊂
+qinq 570), a direct illustration of "load only the encapsulation you run." And
+`eth_ip`'s hits *include* the outer UDP of the VXLAN/Geneve/GTP-U packets — it
+hashes them all on the outer 5-tuple, exactly the collapse the tunnel-descent
+objects fix.
