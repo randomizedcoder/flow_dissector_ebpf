@@ -1,0 +1,20 @@
+[package]
+name = "flow-dissector-loader"
+description = "Userspace loader for the loadable flow-dissector eBPF objects"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "flow_dissector_loader"
+path = "src/lib.rs"
+
+[[bin]]
+name = "flow-dissector-loader"
+path = "src/bin/flow-dissector-loader.rs"
+
+[dependencies]
+# libc covers errno/c-string plumbing for the hand-written FFI layer in
+# src/libbpf_sys.rs. We link against the system libbpf directly rather
+# than pulling libbpf-sys/libbpf-rs so the crate builds offline.
+libc = "0.2"
