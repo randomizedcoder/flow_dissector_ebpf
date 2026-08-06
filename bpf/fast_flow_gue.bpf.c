@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0
 //
 // fast_flow_gue: UDP-tunnel inner-flow descent for GUE (Generic UDP
-// Encapsulation, Tom Herbert's). Outer eth + IPv4/IPv6 + UDP at the
-// configured GUE port + a version-0 GUE data header → descend to the
-// inner IP 5-tuple. GUE is self-describing: guehdr.proto_ctype gives the
-// inner IP protocol (IPIP → IPv4, IPV6 → IPv6).
+// Encapsulation). Outer eth + IPv4/IPv6 + UDP at the configured GUE port
+// + a version-0 GUE data header → descend to the inner IP 5-tuple. GUE is
+// self-describing: guehdr.proto_ctype gives the inner IP protocol
+// (IPIP → IPv4, IPV6 → IPv6).
 //
-// GUE has NO well-known UDP port — in-kernel the fou module's per-netns
+// GUE has NO well-known UDP port — in Linux the fou module's per-netns
 // table maps a port to a GUE tunnel. A standalone BPF object can't reach
 // that table, so the port is a load-time policy choice: set GUE_UDP_PORT
-// to your deployment's port (default below is a placeholder). Mirrors
-// series5-descent patch 04's flow_dissect_gue_inner_ok(); oracle is the
-// descent-patched C dissector. Only version-0 data messages with no
-// control/flags/options and an IPIP/IPv6 inner are handled. See
-// kernel-patches/series6-common-case/ebpf-menu.md.
+// to your deployment's port (default below is a placeholder). Only
+// version-0 data messages with no control/flags/options and an IPIP/IPv6
+// inner are handled.
+//
+// Spec: Generic UDP Encapsulation, draft-ietf-intarea-gue.
 //
 
 #include "fast_flow_inner.h"

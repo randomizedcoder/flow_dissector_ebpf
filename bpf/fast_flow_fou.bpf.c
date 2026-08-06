@@ -6,15 +6,15 @@
 // inner IP 5-tuple.
 //
 // Direct FOU is bare and **the inner protocol is not on the wire** — in
-// kernel it comes from the fou module's per-netns port→protocol table. A
+// Linux it comes from the fou module's per-netns port→protocol table. A
 // standalone BPF object can't reach that table, so this object (a) takes
 // the port as a load-time policy choice (set FOU_UDP_PORT to your FOU
 // port) and (b) handles the common case where FOU carries IP by inferring
 // the inner IP version from the first nibble (as GTP-U does). A FOU tunnel
-// carrying a non-IP inner protocol is not fast-pathed here. Mirrors
-// series5-descent patch 04's flow_dissect_fou_inner_ok() (inner right
-// after UDP); oracle is the descent-patched C dissector. See
-// kernel-patches/series6-common-case/ebpf-menu.md.
+// carrying a non-IP inner protocol is not fast-pathed here.
+//
+// Spec: Foo-over-UDP — draft-ietf-intarea-gue (FOU is GUE without the GUE
+// header) and the Linux ip-fou(8) manual.
 //
 
 #include "fast_flow_inner.h"

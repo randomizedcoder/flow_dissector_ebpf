@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /*
  * fast_flow_inner.h — shared inner extractors for the per-encapsulation
- * xdp2-flow-ebpf menu (fast_flow_<encap>.bpf.c).
+ * flow-dissector objects (fast_flow_<encap>.bpf.c).
  *
  * Each per-encap object #includes this header to get the common
  * eth + IPv4/IPv6 + {TCP,UDP,ICMP} fixed-offset extractors as tail-call
@@ -12,15 +12,14 @@
  * then bpf_tail_call()s into these shared inner programs. One source of
  * truth for the inner 5-tuple; each encap shim stays tiny.
  *
- * See kernel-patches/series6-common-case/ebpf-menu.md and
- * samples/flow_dissector/docs/super-flow-dissector-plan.md §5.
- *
- * Portability / CO-RE rationale is identical to fast_flow.bpf.c — see the
- * header comment there (all accesses are BPF-uapi stable structs or
- * RFC-stable wire formats, so BPF_CORE_READ is intentionally not used).
+ * CO-RE is intentionally not used: every access is either a BPF-uapi
+ * stable struct (struct __sk_buff, struct bpf_flow_keys) or a
+ * standardised wire format (IPv4 RFC 791, IPv6 RFC 8200, TCP RFC 9293,
+ * UDP RFC 768), neither of which varies across kernel versions, so
+ * BPF_CORE_READ is unnecessary.
  */
-#ifndef XDP2_FAST_FLOW_INNER_H
-#define XDP2_FAST_FLOW_INNER_H
+#ifndef FAST_FLOW_INNER_H
+#define FAST_FLOW_INNER_H
 
 #include <stddef.h>
 #include <linux/bpf.h>
@@ -36,15 +35,14 @@
 #include <bpf/bpf_endian.h>
 
 /* Inner-chain tail-call slot ids. The programs below are declared in
- * exactly this order: the loaders (parity_test.c, benchmark_bpf.c,
- * xdp2-flow-loader) populate jmp_table with every non-entry program in
- * declaration order, so declaration order == CHAIN_* index. */
+ * exactly this order: a loader populates jmp_table with every non-entry
+ * program in declaration order, so declaration order == CHAIN_* index. */
 #define CHAIN_ETH_IPV4_TCP  0
 #define CHAIN_ETH_IPV4_UDP  1
 #define CHAIN_ETH_IPV6_TCP  2
 #define CHAIN_ETH_IPV6_UDP  3
 #define CHAIN_ETH_IPV4_ICMP 4
-#define CHAIN_DYNAMIC       7  /* slow-path slot; matches xdp2-flow-loader */
+#define CHAIN_DYNAMIC       7  /* slow-path slot; matches the loader */
 #define NUM_FAST_CHAINS     8
 
 /* IPv4 frag_off M/F + offset bits — fragmented packets defer. */
@@ -227,8 +225,8 @@ int flow_dissector_eth_ipv6_udp(struct __sk_buff *skb)
 /* ─── Specialised: ETH / IPv4 / ICMP ───────────────────────────────────
  *
  * ICMP has no L4 port pair, so sport/dport keep their zero default.
- * Mirrors upstream bpf_flow.kern.o: validate sizeof(icmphdr) present at
- * thoff, emit IP-level fields only.
+ * Follows the kernel BPF flow dissector: validate sizeof(icmphdr) present
+ * at thoff, emit IP-level fields only.
  */
 SEC("flow_dissector")
 int flow_dissector_eth_ipv4_icmp(struct __sk_buff *skb)
@@ -362,4 +360,4 @@ static __always_inline int fast_outer_udp_off(void *data, void *data_end,
 	return -1;
 }
 
-#endif /* XDP2_FAST_FLOW_INNER_H */
+#endif /* FAST_FLOW_INNER_H */

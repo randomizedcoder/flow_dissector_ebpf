@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0
 //
-// fast_flow_pppoe: per-encapsulation menu object for PPPoE session
-// packets (ETH_P_PPP_SES) carrying IPv4/IPv6, descending to the inner IP
-// 5-tuple, plus the plain-IP inner.
+// fast_flow_pppoe: PPPoE session packets (ETH_P_PPP_SES) carrying
+// IPv4/IPv6, descending to the inner IP 5-tuple, plus the plain-IP inner.
 //
-// The in-tree BPF dissector has no PPPoE case and DROPS such packets; this
-// object closes that gap. Its parity oracle is therefore the
-// series2-patched bpf_flow.kern.o (kernel-patches/series2-bpf-pppoe/),
-// which adds the matching PPPoE arm. The PPP-protocol mapping
-// (PPP_IP -> IPv4, PPP_IPV6 -> IPv6) mirrors series2 and the kernel C
-// dissector's is_pppoe_ses_hdr_valid(). See
-// kernel-patches/series6-common-case/ebpf-menu.md.
+// The kernel BPF flow dissector has no PPPoE case and DROPS such packets;
+// this object closes that gap, matching the kernel software flow
+// dissector's PPPoE handling. The PPP-protocol mapping (PPP_IP -> IPv4,
+// PPP_IPV6 -> IPv6) follows the PPPoE session encapsulation.
+//
+// Spec: PPPoE RFC 2516; PPP protocol field RFC 1661.
 //
 
 #include "fast_flow_inner.h"
@@ -42,8 +40,7 @@ int _dissect(struct __sk_buff *skb)
 			return BPF_FLOW_DISSECTOR_CONTINUE;
 
 		/* Validate the PPPoE session header: ver=1, type=1, code=0
-		 * (hdr[0]=0x11, hdr[1]=0x00) — mirrors is_pppoe_ses_hdr_valid()
-		 * and series2. */
+		 * (hdr[0]=0x11, hdr[1]=0x00) — per RFC 2516. */
 		if (hdr[0] != 0x11 || hdr[1] != 0x00)
 			return BPF_FLOW_DISSECTOR_CONTINUE;
 

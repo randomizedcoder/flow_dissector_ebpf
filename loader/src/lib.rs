@@ -15,12 +15,13 @@
 //!
 //! # Portability
 //!
-//! Requires Linux ≥ 5.1 (for `BPF_FLOW_DISSECTOR_CONTINUE` in the
-//! fast-path `.o`) and system libbpf ≥ 0.7 (for `bpf_tail_call_static`
-//! and the `bpf_prog_attach(BPF_FLOW_DISSECTOR)` family that we
-//! ultimately call through `#[link(name = "bpf")]`). CO-RE is not
-//! required: the objects only read BPF uapi and wire-format structs,
-//! neither of which varies across kernel versions.
+//! Requires a kernel that supports the `flow_dissector` BPF hook and the
+//! `BPF_FLOW_DISSECTOR_CONTINUE` return code the objects use to fall back
+//! to the kernel software dissector, plus system libbpf ≥ 0.7 (for
+//! `bpf_tail_call_static` and the `bpf_prog_attach(BPF_FLOW_DISSECTOR)`
+//! family that we ultimately call through `#[link(name = "bpf")]`). CO-RE
+//! is not required: the objects only read BPF uapi and wire-format
+//! structs, neither of which varies across kernel versions.
 
 use std::ffi::{CString, NulError};
 use std::fmt;

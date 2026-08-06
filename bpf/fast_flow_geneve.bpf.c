@@ -8,10 +8,10 @@
 //
 // Changes the hash for Geneve traffic (per-inner-flow fairness for cloud
 // overlays) — a deliberate operator choice, so load it only where port
-// 6081 is Geneve by policy. Mirrors series5-descent patch 02's
-// flow_dissect_geneve_inner_ok(); oracle is the descent-patched C
-// dissector. Geneve with TLV options (opt_len > 0) defers to the slow
-// path. See kernel-patches/series6-common-case/ebpf-menu.md.
+// 6081 is Geneve by policy. Geneve with TLV options (opt_len > 0) defers
+// to the slow path. Neither in-tree flow dissector descends UDP tunnels.
+//
+// Spec: Geneve RFC 8926.
 //
 
 #include "fast_flow_inner.h"

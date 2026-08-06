@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0
 //
-// fast_flow_vxlan: UDP-tunnel inner-flow descent for VXLAN (RFC 7348).
-// Outer eth + IPv4/IPv6 + UDP dst port 4789 + a plain VXLAN header
-// (I flag set, all other flag bits zero) + inner Ethernet → descend to
-// the inner IP 5-tuple. Non-VXLAN UDP (and outer TCP) keep the outer
-// 5-tuple.
+// fast_flow_vxlan: UDP-tunnel inner-flow descent for VXLAN. Outer eth +
+// IPv4/IPv6 + UDP dst port 4789 + a plain VXLAN header (I flag set, all
+// other flag bits zero) + inner Ethernet → descend to the inner IP
+// 5-tuple. Non-VXLAN UDP (and outer TCP) keep the outer 5-tuple.
 //
 // This DELIBERATELY CHANGES the hash for VXLAN traffic — the whole point:
 // without descent, every inner flow between two VTEPs collapses onto the
 // outer 5-tuple, so RSS/RPS/fq/cake pin them to one bucket and east-west
 // overlay traffic reorders under load. Load this object on a netns where
-// port 4789 is VXLAN by policy. Mirrors series5-descent patch 01's
-// flow_dissect_vxlan_inner_ok(); its oracle is the descent-patched C
-// dissector (the in-tree BPF dissector does not descend UDP tunnels).
-// See kernel-patches/series6-common-case/ebpf-menu.md.
+// port 4789 is VXLAN by policy. Neither in-tree flow dissector (C or BPF)
+// descends UDP tunnels, so this adds inner-flow hashing the stock
+// dissectors don't provide.
+//
+// Spec: VXLAN RFC 7348.
 //
 
 #include "fast_flow_inner.h"

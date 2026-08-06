@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0
 //
-// fast_flow_gre: per-encapsulation menu object for plain (version-0) GRE
-// over IPv4, descending to the inner IP 5-tuple, plus the plain-IP inner.
-// Handles the optional GRE checksum/key/sequence fields and Transparent
-// Ethernet Bridging (TEB) inner Ethernet, mirroring the kernel BPF
-// dissector's GRE arm (kern_bpf/bpf_flow.c parse_ip_proto IPPROTO_GRE).
+// fast_flow_gre: plain (version-0) GRE over IPv4, descending to the inner
+// IP 5-tuple, plus the plain-IP inner. Handles the optional GRE
+// checksum/key/sequence fields and Transparent Ethernet Bridging (TEB)
+// inner Ethernet, following the kernel BPF flow dissector's GRE arm.
 // Non-zero GRE versions (e.g. PPTP) defer to the slow path.
 //
-// See kernel-patches/series6-common-case/ebpf-menu.md.
+// Spec: GRE RFC 2784, key/sequence extensions RFC 2890.
 //
 
 #include "fast_flow_inner.h"

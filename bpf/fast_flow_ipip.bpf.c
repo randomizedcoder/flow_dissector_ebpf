@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0
 //
-// fast_flow_ipip: per-encapsulation menu object for the IP-in-IP family
-// with an IPv4 outer — IPIP (4-in-4) and 6in4 (IPv6-in-IPv4) — descending
-// to the inner IP 5-tuple, plus the plain-IP inner. Mirrors the kernel BPF
-// dissector's IPPROTO_IPIP / IPPROTO_IPV6 encap arms
-// (kern_bpf/bpf_flow.c parse_ip_proto).
+// fast_flow_ipip: the IP-in-IP family with an IPv4 outer — IPIP (4-in-4)
+// and 6in4 (IPv6-in-IPv4) — descending to the inner IP 5-tuple, plus the
+// plain-IP inner. Follows the kernel BPF flow dissector's IPPROTO_IPIP /
+// IPPROTO_IPV6 encap arms.
 //
 // Outer-IPv6 tunnels (4in6 / 6in6) defer to the slow path for now: they
 // need flow-label-stop handling to stay byte-identical under
-// FLOW_DISSECTOR_F_STOP_AT_FLOW_LABEL. See
-// kernel-patches/series6-common-case/ebpf-menu.md.
+// FLOW_DISSECTOR_F_STOP_AT_FLOW_LABEL.
+//
+// Spec: IP-in-IP RFC 2003, IPv6 tunnelling RFC 2473, 6in4 RFC 4213.
 //
 
 #include "fast_flow_inner.h"

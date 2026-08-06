@@ -24,7 +24,8 @@ The rest of this guide is the manual/from-source path and the verification steps
 You need `clang`/LLVM with the BPF target, `libbpf`, `libelf`, `zlib` and
 `libpcap` development headers, and (for the loader) a Rust toolchain. Loading and
 running a `flow_dissector` BPF program needs `CAP_NET_ADMIN`/`CAP_BPF` (i.e.
-root) and a kernel ≥ 5.1.
+root) and a kernel new enough to support the `flow_dissector` BPF hook and the
+`BPF_FLOW_DISSECTOR_CONTINUE` fallback return code.
 
 Two ways to get the toolchain:
 
