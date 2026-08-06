@@ -96,9 +96,10 @@
           ];
           hardeningDisable = [ "all" ];
           NIX_HARDENING_ENABLE = "";
-          # Corpus pcaps are tiny; shrink the up-front calloc so it fits the
-          # 8 GB ARM/RISC-V boards.
-          NIX_CFLAGS_COMPILE = "-DMAX_PACKETS=4096";
+          # Bound the up-front calloc(MAX_PACKETS, 64 KiB). 8192 covers the
+          # broad-coverage corpus (5200 pkts) at ~512 MiB — fine on the 8 GB
+          # ARM/RISC-V boards too.
+          NIX_CFLAGS_COMPILE = "-DMAX_PACKETS=8192";
           buildPhase = ''
             runHook preBuild
             $CC -std=gnu11 -O2 -g -o benchmark_bpf benchmark_bpf.c -lpcap -lbpf -lelf -lz

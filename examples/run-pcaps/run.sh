@@ -60,9 +60,13 @@ run_pair() { # pcap object
   "$PYTHON" "$ORACLE_PY" "$pcap" 2>/dev/null | sort -t, -k1,1n > "$tmp/oracle" || true
 
   # Join on packet index; compare only packets the object fast-pathed.
-  read -r hits ok bad unv < <(awk -F, '
+  # Sample mismatches go to $tmp/miss for a diagnostic dump.
+  read -r hits ok bad unv < <(awk -F, -v miss="$tmp/miss" '
       NR==FNR { o[$1]=$0; next }
-      { h++; if ($1 in o) { if (o[$1]==$0) ok++; else bad++ } else unv++ }
+      { h++;
+        if ($1 in o) { if (o[$1]==$0) ok++;
+                       else { bad++; if (bad<=8) print "  obj: "$0"   oracle: "o[$1] > miss } }
+        else { unv++; if (unv<=8) print "  obj: "$0"   oracle: (none)" > miss } }
       END { printf "%d %d %d %d\n", h+0, ok+0, bad+0, unv+0 }' \
       "$tmp/oracle" "$tmp/obj")
 
@@ -73,6 +77,10 @@ run_pair() { # pcap object
 
   printf '%-22s %-8s %6s %6s %8s %9s %9s  %s\n' \
     "$(basename "$pcap")" "$obj" "$npkts" "$hits" "$ok" "$bad" "$fb" "$verdict"
+  if [[ -s "$tmp/miss" ]]; then
+    echo "  --- sample disagreements ($(basename "$pcap") x $obj) ---" >&2
+    cat "$tmp/miss" >&2
+  fi
   rm -rf "$tmp"
 }
 
