@@ -1,0 +1,28 @@
+# flow-dissector-vxlan.service — persistently load the VXLAN inner-flow
+# dissector (the descent that fixes single-queue pinning / reordering).
+#
+# A concrete (non-templated) unit, equivalent to `flow-dissector@vxlan`.
+#
+#   sudo cp flow-dissector-vxlan.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now flow-dissector-vxlan
+#
+# See docs/systemd.md and examples/vxlan-descent/ for why inner descent
+# matters. Runs as root by default (see flow-dissector@.service for the
+# unprivileged capability variant).
+
+[Unit]
+Description=eBPF flow dissector (vxlan — inner-flow descent)
+Documentation=https://github.com/randomizedcoder/flow_dissector_ebpf
+After=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/flow-dissector-loader \
+    --bpf /usr/local/lib/flow_dissector_ebpf/fast_flow_vxlan.bpf.o --hold
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

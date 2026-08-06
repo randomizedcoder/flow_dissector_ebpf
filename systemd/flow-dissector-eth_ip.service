@@ -1,0 +1,29 @@
+# flow-dissector-eth_ip.service — persistently load the basic eth+IP+TCP/UDP
+# fast-path dissector.
+#
+# A concrete (non-templated) unit, equivalent to `flow-dissector@eth_ip`.
+# Prefer the template unit (flow-dissector@.service) for most uses; this
+# stand-alone form is here as a copy-paste starting point.
+#
+#   sudo cp flow-dissector-eth_ip.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now flow-dissector-eth_ip
+#
+# See docs/systemd.md. Runs as root by default (see flow-dissector@.service
+# for the unprivileged capability variant).
+
+[Unit]
+Description=eBPF flow dissector (eth_ip — basic eth+IP+TCP/UDP fast path)
+Documentation=https://github.com/randomizedcoder/flow_dissector_ebpf
+After=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/flow-dissector-loader \
+    --bpf /usr/local/lib/flow_dissector_ebpf/fast_flow_eth_ip.bpf.o --hold
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

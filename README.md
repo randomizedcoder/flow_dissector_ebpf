@@ -89,13 +89,20 @@ sudo ./loader/target/release/flow-dissector-loader \
     --bpf bpf/fast_flow_vxlan.bpf.o --hold
 ```
 
-Full worked example: [`docs/quickstart.md`](docs/quickstart.md).
+Full worked example: [`docs/quickstart.md`](docs/quickstart.md). To keep a
+dissector attached across reboots, run it as a systemd service (a generated
+unit, the shipped unit files, or the NixOS module) —
+[`docs/systemd.md`](docs/systemd.md).
 
 ## Documentation
 
 - [`docs/nix-intro.md`](docs/nix-intro.md) — new to Nix? install it, enable
   flakes, and understand the one-command apply.
 - [`docs/quickstart.md`](docs/quickstart.md) — clone → build → load → verify.
+- [`docs/non-deterministic-os.md`](docs/non-deterministic-os.md) — build and run
+  on Fedora / Ubuntu without Nix (exact packages + the version traps).
+- [`docs/systemd.md`](docs/systemd.md) — load a dissector persistently
+  (boot-time) via systemd, on any distro or declaratively on NixOS.
 - [`docs/design.md`](docs/design.md) — why these are faster, and how the objects
   are structured (shared inner extractor + thin per-encapsulation shim).
 - [`docs/performance.md`](docs/performance.md) — the measurements: per-shape
@@ -109,9 +116,10 @@ loader/    Rust userspace loader (attaches an object to the flow_dissector hook)
 bench/     benchmark_bpf + parity_test harness (ns/pkt + the Gold correctness gate)
 corpus/    scapy generators (gen/) + committed gold CSVs + samples/broad-coverage.pcap
 examples/  vxlan-descent — reordering demo; run-pcaps — feed real traffic through the objects
+systemd/   unit files + installer for persistent (boot-time) loading
 perf/      raw measurement results
-docs/      the four documents above
-flake.nix  hermetic + cross-ISA builds (objects, bench, loader, dev shell)
+docs/      the documents above
+flake.nix  hermetic + cross-ISA builds (objects, bench, loader, dev shell, NixOS module)
 ```
 
 ## Try it on real traffic

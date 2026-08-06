@@ -33,10 +33,13 @@ Two ways to get the toolchain:
 # A) Nix (hermetic; also gives cross-ISA builds)
 nix develop            # drops you in a shell with everything
 
-# B) Your distro
-#   Debian/Ubuntu: apt install clang llvm libbpf-dev libelf-dev zlib1g-dev \
-#                              libpcap-dev bpftool cargo
+# B) Your distro (Fedora / Ubuntu) — full recipe + version traps:
+#    see docs/non-deterministic-os.md
 ```
+
+The distro path is documented in full, with the exact `dnf`/`apt` package
+lists and the `rustc`/`libbpf` version traps, in
+[`non-deterministic-os.md`](non-deterministic-os.md).
 
 ## 2. Build
 
@@ -78,6 +81,27 @@ non-zero target fd. (See [`loader/README.md`](../loader/README.md).)
 Once attached, everything that hashes flows in that netns — RSS/RPS/RFS,
 `fq`/`fq_codel`/`cake`, bonding — computes the hash from the dissector's keys.
 For `fast_flow_vxlan` that is the **inner** flow.
+
+### Keep it attached across reboots (systemd)
+
+The `--hold` process above lasts only as long as the terminal. To make a
+dissector persistent, run it as a `Type=simple` systemd service. With Nix you
+can generate a ready-to-install unit with the loader and object baked in as
+store paths:
+
+```sh
+nix run .#gen-systemd-unit -- vxlan \
+    | sudo tee /etc/systemd/system/flow-dissector-vxlan.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now flow-dissector-vxlan
+
+# Pin the store paths so GC can't delete a running service's binary:
+nix profile install .#loader .#objects
+```
+
+Without Nix, the repo ships unit files (`systemd/flow-dissector@.service`) and
+an installer. Either way, the full guide — the template unit, the NixOS module,
+capabilities vs root — is in [`systemd.md`](systemd.md).
 
 ## 4. Verify the descent (the reordering fix)
 
