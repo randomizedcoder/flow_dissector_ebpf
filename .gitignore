@@ -1,0 +1,16 @@
+# Build artifacts
+*.bpf.o
+benchmark_bpf
+parity_test
+/loader/target/
+
+# Generated corpus / demo pcaps — regenerate with:
+#   python3 corpus/gen/GEN.py            (per-shape corpus)
+#   python3 examples/vxlan-descent/gen_vxlan_demo.py
+# The ground-truth gold CSVs (corpus/gold/*.csv) ARE committed.
+/corpus/*.pcap
+/examples/vxlan-descent/*.pcap
+
+# Nix
+result
+result-*
