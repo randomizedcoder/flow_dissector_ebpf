@@ -1,0 +1,52 @@
+# flow-dissector@.service — load one eBPF flow dissector persistently.
+#
+# This is a TEMPLATE unit: the instance name after the "@" is the shape, and
+# is substituted for %i below. So a single file loads any of the shapes:
+#
+#   sudo systemctl enable --now flow-dissector@eth_ip    # basic eth+IP+TCP/UDP
+#   sudo systemctl enable --now flow-dissector@vxlan     # VXLAN inner descent
+#   sudo systemctl enable --now flow-dissector@gtpu      # ... any shape
+#
+# It expects the loader binary and the objects to be installed at the paths
+# below — run `systemd/install.sh` once to put them there (or edit the paths).
+# The full guide is docs/systemd.md.
+#
+# Works identically on Fedora and Ubuntu (systemd is the same); the only
+# per-distro differences are how you install the toolchain and build the
+# artifacts (see docs/non-deterministic-os.md).
+
+[Unit]
+Description=eBPF flow dissector (%i)
+Documentation=https://github.com/randomizedcoder/flow_dissector_ebpf
+# Attach once the network stack exists but before interfaces are configured,
+# so hashing uses our keys from the start.
+After=network-pre.target
+Wants=network-pre.target
+
+[Service]
+# The loader holds the attach for its whole lifetime (--hold) and detaches
+# cleanly on SIGTERM, so this is a long-running foreground service: the
+# dissector is attached exactly while the unit is active. `systemctl stop`
+# sends SIGTERM and the loader detaches; Restart re-attaches if it ever dies.
+Type=simple
+ExecStart=/usr/local/bin/flow-dissector-loader \
+    --bpf /usr/local/lib/flow_dissector_ebpf/fast_flow_%i.bpf.o --hold
+Restart=on-failure
+RestartSec=2
+
+# Runs as root by default (no User= line) — this is the reliable choice and
+# always has the privileges to load and attach a flow_dissector program.
+#
+# To run unprivileged instead, uncomment the block below. Capability-scoping
+# needs a reasonably modern kernel (CAP_BPF exists since 5.8); on older
+# kernels the BPF load may still require CAP_SYS_ADMIN, and attaching into a
+# non-default netns (--netns) needs CAP_SYS_ADMIN for setns(). If attach
+# fails as an unprivileged user, add CAP_SYS_ADMIN or just run as root.
+#
+#User=flowdis
+#AmbientCapabilities=CAP_NET_ADMIN CAP_BPF
+#CapabilityBoundingSet=CAP_NET_ADMIN CAP_BPF
+#NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

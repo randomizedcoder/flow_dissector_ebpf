@@ -205,6 +205,52 @@
           '';
         };
 
+        # Emit a ready-to-install systemd unit for a shape, with the loader
+        # binary and object baked in as /nix/store paths. Prints to stdout:
+        #   nix run .#gen-systemd-unit -- eth_ip \
+        #     | sudo tee /etc/systemd/system/flow-dissector-eth-ip.service
+        #   sudo systemctl enable --now flow-dissector-eth-ip
+        # Extra args (e.g. --netns /var/run/netns/blue) are appended to
+        # ExecStart. NOTE: the baked store paths are not GC-rooted by the unit
+        # alone — `nix profile install .#loader .#objects` (or keep the build
+        # results) so they aren't garbage-collected from under the service.
+        gen-systemd-unit = pkgs.writeShellApplication {
+          name = "gen-systemd-unit";
+          runtimeInputs = [ pkgs.coreutils ];
+          text = ''
+            if [ "$#" -lt 1 ]; then
+              echo "usage: nix run .#gen-systemd-unit -- <shape> [loader args...]" >&2
+              echo "shapes: ${lib.concatStringsSep " " shapes}" >&2
+              exit 2
+            fi
+            shape="$1"; shift
+            obj="${objects}/fast_flow_$shape.bpf.o"
+            if [ ! -f "$obj" ]; then
+              echo "unknown shape: $shape" >&2
+              echo "shapes: ${lib.concatStringsSep " " shapes}" >&2
+              exit 2
+            fi
+            extra=""
+            if [ "$#" -gt 0 ]; then extra=" $*"; fi
+            cat <<EOF
+            [Unit]
+            Description=eBPF flow dissector ($shape)
+            Documentation=https://github.com/randomizedcoder/flow_dissector_ebpf
+            After=network-pre.target
+            Wants=network-pre.target
+
+            [Service]
+            Type=simple
+            ExecStart=${loader}/bin/flow-dissector-loader --bpf $obj --hold$extra
+            Restart=on-failure
+            RestartSec=2
+
+            [Install]
+            WantedBy=multi-user.target
+            EOF
+          '';
+        };
+
         # Cross harness for the ARM / RISC-V boards (built on x86_64, no qemu).
         crossOutputs =
           if system == "x86_64-linux" then
@@ -222,7 +268,8 @@
       {
         packages = {
           default = objects;
-          inherit objects bench loader corpus gold-gate run-pcaps apply;
+          inherit objects bench loader corpus gold-gate run-pcaps apply
+            gen-systemd-unit;
         } // applyPkgs // crossOutputs;
 
         apps = {
@@ -245,6 +292,11 @@
             type = "app";
             program = "${apply}/bin/apply";
             meta.description = "sudo nix run .#apply -- <shape>: attach that shape's dissector (needs root)";
+          };
+          gen-systemd-unit = {
+            type = "app";
+            program = "${gen-systemd-unit}/bin/gen-systemd-unit";
+            meta.description = "Print a systemd unit for a shape (baked store paths) to stdout";
           };
           default = {
             type = "app";
@@ -272,6 +324,19 @@
           touch $out
         '';
 
+        # Hermetic (no root): the systemd unit generator renders a well-formed
+        # unit with the loader ExecStart and the right object baked in.
+        checks.systemd-unit-renders = pkgs.runCommand "systemd-unit-renders" { } ''
+          unit="$(${gen-systemd-unit}/bin/gen-systemd-unit eth_ip)"
+          echo "$unit"
+          echo "$unit" | grep -q '^\[Service\]'
+          echo "$unit" | grep -q 'ExecStart=.*/bin/flow-dissector-loader'
+          echo "$unit" | grep -q 'fast_flow_eth_ip.bpf.o'
+          echo "$unit" | grep -q -- '--hold'
+          echo "$unit" | grep -q '^WantedBy=multi-user.target'
+          touch $out
+        '';
+
         devShells.default = pkgs.mkShell {
           packages = [
             pkgs.clang pkgs.llvm pkgs.gnumake
@@ -282,5 +347,13 @@
             pkgs.bpftools pkgs.iproute2
           ];
         };
-      });
+      })
+    # System-agnostic outputs live outside eachSystem.
+    // {
+      # NixOS module: declaratively load dissectors as systemd services.
+      #   imports = [ inputs.flow-dissector-ebpf.nixosModules.default ];
+      #   services.flow-dissector-ebpf.enable = true;
+      #   services.flow-dissector-ebpf.shapes = [ "eth_ip" "vxlan" ];
+      nixosModules.default = import ./nix/nixos-module.nix self;
+    };
 }
