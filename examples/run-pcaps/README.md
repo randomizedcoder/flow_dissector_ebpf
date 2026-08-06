@@ -20,12 +20,19 @@ both the fast path (the shapes that object handles) **and** the fallback (a clea
 
 ## Correctness — a scapy oracle
 
-`corpus/gen/oracle.py` is an independent second implementation of the descent: it
-reads a pcap and, with scapy, computes the expected innermost-IP 5-tuple for each
-packet. The runner joins the object's output to the oracle **on packet index** and
-checks only the packets the object fast-pathed. Agreement between two independent
-parsers is real evidence of correctness — and the oracle itself is validated: it
-reproduces all 12 known-by-construction gold CSVs in `corpus/gold/` exactly.
+`corpus/gen/oracle.py` is an independent second implementation of the descent
+(scapy). It is **object-aware**: each object descends only *its own*
+encapsulation and otherwise reports the outer eth+IP+L4 flow, so the oracle is
+told which object it's checking (`--mode`) and mirrors that. On a VXLAN packet,
+for instance, `eth_ip` reports the **outer** UDP flow (it doesn't descend UDP
+tunnels — which is precisely the hash-collapse `fast_flow_vxlan` is loaded to
+fix), while `fast_flow_vxlan` reports the inner flow; the oracle expects each.
+
+The runner joins the object's output to the oracle **on packet index** and checks
+only the packets the object fast-pathed. Agreement between two independent parsers
+is real evidence of correctness — and the oracle itself is validated: with the
+matching mode it reproduces all of the known-by-construction gold CSVs in
+`corpus/gold/` exactly.
 
 ## Run it
 

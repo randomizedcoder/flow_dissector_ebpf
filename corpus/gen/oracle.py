@@ -1,38 +1,41 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 #
-# oracle.py — compute the expected inner flow 5-tuple for every packet in a
-# pcap, using scapy as an independent parser, and print it in the exact CSV
-# format `parity_test -D` emits:
+# oracle.py — compute the expected flow 5-tuple for every packet in a pcap,
+# using scapy as an independent parser, and print it in the exact CSV format
+# `parity_test -D` emits:
 #
 #     <pkt-index>,<src>,<dst>,<ip_proto>,<sport>,<dport>
 #
 # This is the ground truth the run-pcaps example diffs the eBPF objects'
 # output against — the "scapy as oracle" method: a second, independent
-# implementation of the descent, so agreement is real evidence of
-# correctness (not a tautology).
+# implementation, so agreement is real evidence of correctness.
 #
-# The rule mirrors what the fast_flow_<encap> objects extract: descend to
-# the INNERMOST IP header (past VLAN/QinQ/PPPoE/MPLS/GRE/IP-in-IP/VXLAN/
-# Geneve/GTP-U — whatever scapy parses) and read its L4 ports. A line is
-# emitted for every packet with an innermost IPv4/IPv6 carrying TCP, UDP or
-# (IPv4) ICMP — i.e. everything an object could fast-path. Packets with no
-# such inner flow (ARP, pure L2, SCTP/ESP payloads, …) emit nothing; the
-# objects return BPF_FLOW_DISSECTOR_CONTINUE for those, so there is nothing
-# to compare.
+# Crucially the ground truth is OBJECT-AWARE. Each fast_flow_<encap> object
+# descends *its own* encapsulation if present and otherwise reports the outer
+# eth+IP+L4 flow (a fast-path miss on the encap falls back to the outer). So
+# the expected flow depends on which object we're checking:
 #
-# The example joins on the packet index and only checks packets an object
-# actually fast-pathed, so emitting a superset here is harmless.
+#   --mode none                 eth_ip / vlan / qinq / pppoe / mpls
+#       No tunnel descent: the first IP's direct L4. On a VXLAN packet this is
+#       the OUTER UDP flow (these objects don't descend UDP tunnels) — which
+#       is exactly the hash-collapse a tunnel object is loaded to fix.
+#   --mode gre | ipip           descend that IP-protocol tunnel if present
+#   --mode vxlan|geneve|gtpu|gue|fou   descend that UDP tunnel (by port) if present
 #
-# Usage:  python3 oracle.py <pcap>   (requires scapy)
+# In every mode, if the (chosen) IP's direct payload isn't TCP/UDP/ICMP the
+# object can't fast-path it, so nothing is emitted. The example joins on
+# packet index and checks only packets the object actually fast-pathed, so a
+# superset here is harmless.
+#
+# Usage:  python3 oracle.py [--mode <mode>] <pcap>     (requires scapy)
 
 import sys
 
 from scapy.all import rdpcap, IP, IPv6, TCP, UDP, ICMP
 from scapy.packet import NoPayload
 
-# Pull in the tunnel layers scapy doesn't bind by default so it descends
-# them too (VXLAN is in scapy.layers; MPLS/GTP/Geneve live in contrib).
+# Tunnel layers scapy doesn't bind by default (so it descends them too).
 try:
     from scapy.layers.vxlan import VXLAN          # noqa: F401
 except Exception:
@@ -44,48 +47,69 @@ for _mod in ("scapy.contrib.mpls", "scapy.contrib.gtp",
     except Exception:
         pass
 
+# UDP tunnels the descent objects recognise, and the dport they key on.
+UDP_TUNNEL_PORT = {"vxlan": 4789, "geneve": 6081, "gtpu": 2152,
+                   "gue": 6080, "fou": 5555}
 
-def innermost_flow(pkt):
-    """Return (src, dst, ip_proto, sport, dport) of the innermost IP flow,
-    or None if the packet has no innermost IPv4/IPv6 + TCP/UDP/ICMP."""
-    last_ip = None      # deepest IP/IPv6 layer seen so far
-    l4 = None           # first TCP/UDP/ICMP after that IP
 
-    layer = pkt
-    while layer is not None and not isinstance(layer, NoPayload):
-        if isinstance(layer, (IP, IPv6)):
-            last_ip = layer
-            l4 = None                   # reset: we want THIS ip's L4
-        elif isinstance(layer, (TCP, UDP, ICMP)) and last_ip is not None \
-                and l4 is None:
-            l4 = layer
-        layer = layer.payload
+def ip_proto(ip):
+    return ip.proto if isinstance(ip, IP) else ip.nh
 
-    if last_ip is None or l4 is None:
-        return None
 
-    # ip_proto as the objects report it: derived from the L4 layer, not the
-    # IP next-header (which for IPv6-with-ext-headers would be the ext type).
-    if isinstance(l4, TCP):
-        return (last_ip.src, last_ip.dst, 6, int(l4.sport), int(l4.dport))
-    if isinstance(l4, UDP):
-        return (last_ip.src, last_ip.dst, 17, int(l4.sport), int(l4.dport))
-    if isinstance(l4, ICMP) and isinstance(last_ip, IP):
-        return (last_ip.src, last_ip.dst, 1, 0, 0)   # IPv4/ICMP, zero ports
+def ip_layers(pkt):
+    """All IP/IPv6 layers, outermost first."""
+    out, cur = [], pkt
+    while cur is not None and not isinstance(cur, NoPayload):
+        if isinstance(cur, (IP, IPv6)):
+            out.append(cur)
+        cur = cur.payload
+    return out
+
+
+def emit_from(ip):
+    """(src, dst, proto, sport, dport) from an IP layer's direct L4, or None."""
+    p = ip.payload
+    if isinstance(p, TCP):
+        return (ip.src, ip.dst, 6, int(p.sport), int(p.dport))
+    if isinstance(p, UDP):
+        return (ip.src, ip.dst, 17, int(p.sport), int(p.dport))
+    if isinstance(p, ICMP) and isinstance(ip, IP):
+        return (ip.src, ip.dst, 1, 0, 0)
     return None
 
 
+def expected_flow(pkt, mode):
+    ips = ip_layers(pkt)
+    if not ips:
+        return None
+    target = ips[0]
+    if len(ips) >= 2:
+        if mode == "gre" and ip_proto(ips[0]) == 47:
+            target = ips[1]
+        elif mode == "ipip" and ip_proto(ips[0]) in (4, 41):
+            target = ips[1]
+        elif mode in UDP_TUNNEL_PORT:
+            p = ips[0].payload
+            if isinstance(p, UDP) and int(p.dport) == UDP_TUNNEL_PORT[mode]:
+                target = ips[1]
+    return emit_from(target)
+
+
 def main():
-    if len(sys.argv) != 2:
-        sys.stderr.write("usage: oracle.py <pcap>\n")
+    args = sys.argv[1:]
+    mode = "none"
+    if len(args) >= 2 and args[0] == "--mode":
+        mode, args = args[1], args[2:]
+    if len(args) != 1:
+        sys.stderr.write("usage: oracle.py [--mode <none|gre|ipip|vxlan|"
+                         "geneve|gtpu|gue|fou>] <pcap>\n")
         return 2
-    pkts = rdpcap(sys.argv[1])
-    for idx, pkt in enumerate(pkts, 1):
-        flow = innermost_flow(pkt)
+    for idx, pkt in enumerate(rdpcap(args[0]), 1):
+        flow = expected_flow(pkt, mode)
         if flow is None:
             continue
-        src, dst, proto, sport, dport = flow
-        print("%d,%s,%s,%u,%u,%u" % (idx, src, dst, proto, sport, dport))
+        print("%d,%s,%s,%u,%u,%u" % (idx, flow[0], flow[1], flow[2],
+                                     flow[3], flow[4]))
     return 0
 
 

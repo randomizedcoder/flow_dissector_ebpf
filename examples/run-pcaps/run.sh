@@ -56,8 +56,15 @@ run_pair() { # pcap object
     rm -rf "$tmp"; return 0
   fi
 
-  # Oracle: expected inner 5-tuple per packet (scapy).
-  "$PYTHON" "$ORACLE_PY" "$pcap" 2>/dev/null | sort -t, -k1,1n > "$tmp/oracle" || true
+  # Oracle: expected 5-tuple per packet (scapy), object-aware — it descends
+  # only the encapsulation THIS object handles (else reports the outer flow).
+  local mode
+  case "$obj" in
+    gre|ipip|vxlan|geneve|gtpu|gue|fou) mode="$obj" ;;
+    *)                                  mode="none" ;;   # eth_ip/vlan/qinq/pppoe/mpls
+  esac
+  "$PYTHON" "$ORACLE_PY" --mode "$mode" "$pcap" 2>/dev/null \
+    | sort -t, -k1,1n > "$tmp/oracle" || true
 
   # Join on packet index; compare only packets the object fast-pathed.
   # Sample mismatches go to $tmp/miss for a diagnostic dump.
