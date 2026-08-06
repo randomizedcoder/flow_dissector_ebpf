@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0
 //
-// fast_flow_mpls: per-encapsulation menu object for a single MPLS label
-// followed by IPv4/IPv6, descending to the inner IP 5-tuple, plus the
-// plain-IP inner.
+// fast_flow_mpls: a single MPLS label followed by IPv4/IPv6, descending
+// to the inner IP 5-tuple, plus the plain-IP inner.
 //
-// NOTE: this deliberately goes BEYOND the in-tree BPF dissector, whose
-// MPLS handler (kern_bpf/bpf_flow.c PROG(MPLS)) is a stub that validates a
-// label and returns with no inner 5-tuple. fast_flow_mpls extracts the
-// inner flow, so its parity oracle is the in-kernel C flow_dissector's
-// single-label MPLS behaviour (cf. series5 patch 05), NOT bpf_flow.kern.o.
-// Only single-label stacks (bottom-of-stack bit set) are fast-pathed;
-// multi-label stacks defer. Inner IP type is inferred from the first
-// nibble after the label (MPLS carries no ethertype). See
-// kernel-patches/series6-common-case/ebpf-menu.md.
+// NOTE: this deliberately goes BEYOND the kernel BPF flow dissector,
+// whose MPLS handler is a stub that validates a label and returns with no
+// inner 5-tuple. fast_flow_mpls extracts the inner flow, matching the
+// kernel *software* flow dissector's single-label MPLS behaviour. Only
+// single-label stacks (bottom-of-stack bit set) are fast-pathed;
+// multi-label stacks defer. The inner IP version is inferred from the
+// first nibble after the label (MPLS carries no ethertype).
+//
+// Spec: MPLS label stack encoding RFC 3032.
 //
 
 #include "fast_flow_inner.h"

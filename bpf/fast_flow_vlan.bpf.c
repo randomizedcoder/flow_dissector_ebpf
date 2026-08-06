@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0
 //
-// fast_flow_vlan: per-encapsulation menu object for single-tagged
-// 802.1Q VLAN over IPv4/IPv6 + {TCP,UDP,ICMP}, plus the plain-IP inner.
-// Load this on a netns whose traffic is single-VLAN-tagged. QinQ
-// (double-tagged) traffic defers to the slow path here — use
-// fast_flow_qinq for that.
+// fast_flow_vlan: single-tagged 802.1Q VLAN over IPv4/IPv6 +
+// {TCP,UDP,ICMP}, plus the plain-IP inner. Load this on a netns whose
+// traffic is single-VLAN-tagged. QinQ (double-tagged) traffic defers to
+// the slow path here — use fast_flow_qinq for that.
 //
-// Mirrors the kernel BPF dissector's in-place VLAN unwrap
-// (kern_bpf/bpf_flow.c PROG(VLAN)): advance nhoff past the tag, rewrite
-// n_proto to the inner ethertype, then dispatch. See
-// kernel-patches/series6-common-case/ebpf-menu.md.
+// Follows the kernel BPF flow dissector's in-place VLAN unwrap: advance
+// nhoff past the tag, rewrite n_proto to the inner ethertype, then
+// dispatch.
+//
+// Spec: IEEE 802.1Q (VLAN tagging).
 //
 
 #include "fast_flow_inner.h"

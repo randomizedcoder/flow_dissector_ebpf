@@ -10,10 +10,10 @@
 // entropy, so on the mobile-core data path millions of subscriber flows
 // ride one tunnel between two endpoints and collapse onto a single hash
 // bucket without descent. Load this where port 2152 is GTP-U by policy.
-// Mirrors series5-descent patch 03's flow_dissect_gtpu_inner_ok(); oracle
-// is the descent-patched C dissector. GTPv0/GTP'/extension-header/N-PDU/
-// sequence variants defer to the slow path. See
-// kernel-patches/series6-common-case/ebpf-menu.md.
+// GTPv0/GTP'/extension-header/N-PDU/sequence variants defer to the slow
+// path. Neither in-tree flow dissector descends UDP tunnels.
+//
+// Spec: GTP-U 3GPP TS 29.281.
 //
 
 #include "fast_flow_inner.h"

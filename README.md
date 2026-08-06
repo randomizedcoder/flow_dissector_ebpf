@@ -20,10 +20,28 @@ purpose-built fast path instead of the general software dissector.
    it across queues — [`examples/vxlan-descent`](examples/vxlan-descent) shows
    1 vs 1000 hash buckets.
 
-A fast-path miss returns `BPF_FLOW_DISSECTOR_CONTINUE`, so the kernel falls back
-to its own software dissector — attaching one of these never drops a packet it
-doesn't recognise. You load **only the encapsulation you run**, so there is no
-in-kernel maintenance surface and no "which shapes deserve a fast path" question.
+You load **only the encapsulation you run**, so there is no in-kernel
+maintenance surface and no "which shapes deserve a fast path" question.
+
+## Fast path, with fallback
+
+Attaching one of these never drops or mis-hashes traffic it wasn't built for.
+The kernel calls the attached object for each packet, and the object returns:
+
+- **`BPF_OK`** — it recognised the shape and filled in the flow keys (the fast
+  path won); the kernel uses them.
+- **`BPF_FLOW_DISSECTOR_CONTINUE`** — the packet isn't the shape this object
+  handles; the kernel **falls back to its own built-in software flow dissector**
+  for that packet. This is the important case: try the fast eBPF path, and if it
+  doesn't apply, the normal kernel dissector takes over.
+- **`BPF_DROP`** — the packet *is* the shape but is truncated/malformed; treated
+  as undissectable.
+
+So it's the same "try the fast path, fall back to the slow path" model as an
+in-kernel specialised dissector — except the fallback is triggered per packet by
+the `CONTINUE` return code, and the objects/loader also support an optional
+intermediate slow-path BPF program (`--slow-path`) that a miss tail-calls into
+before falling back.
 
 ## The menu
 

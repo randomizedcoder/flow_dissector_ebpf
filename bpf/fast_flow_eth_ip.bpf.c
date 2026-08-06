@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0
 //
-// fast_flow_eth_ip: the base object of the per-encapsulation
-// xdp2-flow-ebpf menu — plain eth + IPv4/IPv6 + {TCP,UDP,ICMP}, no
-// encapsulation. This is the common inner every other menu object also
-// carries; loaded on its own it fast-paths untagged IP traffic and
-// returns BPF_FLOW_DISSECTOR_CONTINUE for everything else.
+// fast_flow_eth_ip: the base flow-dissector object — plain eth +
+// IPv4/IPv6 + {TCP,UDP,ICMP}, no encapsulation. This is the common inner
+// every other object also carries; loaded on its own it fast-paths
+// untagged IP traffic and returns BPF_FLOW_DISSECTOR_CONTINUE for
+// everything else (the kernel software flow dissector then handles it).
 //
 // The inner extractors + jmp_table live in fast_flow_inner.h, shared
 // verbatim by every fast_flow_<encap>.bpf.c so the 5-tuple logic has a
-// single source of truth. See kernel-patches/series6-common-case/
-// ebpf-menu.md.
+// single source of truth.
 //
-// Portability: Linux >= 5.1 (BPF_FLOW_DISSECTOR_CONTINUE), libbpf >= 0.7
-// (bpf_tail_call_static). See fast_flow.bpf.c for the CO-RE rationale.
+// Spec: IPv4 RFC 791, IPv6 RFC 8200, TCP RFC 9293, UDP RFC 768.
+// Portability: requires the BPF_FLOW_DISSECTOR_CONTINUE return code (BPF
+// uapi) and bpf_tail_call_static (libbpf >= 0.7). See fast_flow_inner.h
+// for the CO-RE rationale.
 //
 
 #include "fast_flow_inner.h"

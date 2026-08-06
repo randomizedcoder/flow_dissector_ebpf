@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0
 //
-// fast_flow_qinq: per-encapsulation menu object for 802.1AD + 802.1Q
-// double-tagged (QinQ) traffic over IPv4/IPv6 + {TCP,UDP,ICMP}, and also
-// single 802.1Q and plain IP. Load this on a netns carrying QinQ.
+// fast_flow_qinq: 802.1AD + 802.1Q double-tagged (QinQ) traffic over
+// IPv4/IPv6 + {TCP,UDP,ICMP}, and also single 802.1Q and plain IP. Load
+// this on a netns carrying QinQ.
 //
-// Mirrors the kernel BPF dissector's double-tag rule
-// (kern_bpf/bpf_flow.c PROG(VLAN)): outer 802.1AD must wrap an inner
-// 802.1Q; triple-tagging is unsupported. See
-// kernel-patches/series6-common-case/ebpf-menu.md.
+// Follows the kernel BPF flow dissector's double-tag rule: an outer
+// 802.1AD tag must wrap an inner 802.1Q tag; triple-tagging is
+// unsupported.
+//
+// Spec: IEEE 802.1ad (provider bridging / QinQ), IEEE 802.1Q.
 //
 
 #include "fast_flow_inner.h"
