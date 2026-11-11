@@ -27,7 +27,7 @@ let
              "vxlan" "geneve" "gtpu" "gue" "fou" ];
 
   # The flake's own builds for this system. GC-rooted via the system profile.
-  pkgsFor = self.packages.${pkgs.system};
+  pkgsFor = self.packages.${pkgs.stdenv.hostPlatform.system};
   loader = cfg.loaderPackage;
   objects = cfg.objectsPackage;
 
